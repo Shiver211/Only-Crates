@@ -1,0 +1,22 @@
+{
+  "block.crate.open": {
+    "subtitle": "subtitles.onlycrates.crate.open",
+    "sounds": [
+      {
+        "name": "minecraft:block.wooden_trapdoor.open",
+        "type": "event",
+        "pitch": 0.85
+      }
+    ]
+  },
+  "block.crate.close": {
+    "subtitle": "subtitles.onlycrates.crate.close",
+    "sounds": [
+      {
+        "name": "minecraft:block.wooden_trapdoor.close",
+        "type": "event",
+        "pitch": 0.85
+      }
+    ]
+  }
+}

@@ -33,6 +33,7 @@ import net.minecraftforge.fml.relauncher.SideOnly;
 public final class CustomCrateResourcePack implements IResourcePack {
 
     private static final String LARGE_CRATE_MODEL = "/assets/onlycrates/models/block/crate_large.json";
+    private static final String LARGE_CRATE_ITEM_MODEL = "/assets/onlycrates/models/block/crate_large_item.json";
     private static final String DEFAULT_SIDE_TEXTURE = "onlycrates:blocks/crate_large";
     private static final String TOP_TEXTURE = "onlycrates:blocks/crate_top";
 
@@ -73,8 +74,11 @@ public final class CustomCrateResourcePack implements IResourcePack {
         if (isGeneratedBlockstate(path)) {
             return stream(generatedBlockstate(cratePath(path, "blockstates/", ".json")));
         }
+        if (isGeneratedItemModel(path)) {
+            return stream(generatedModel(cratePath(path, "models/block/", "_item.json"), LARGE_CRATE_ITEM_MODEL));
+        }
         if (isGeneratedModel(path)) {
-            return stream(generatedModel(cratePath(path, "models/block/", ".json")));
+            return stream(generatedModel(cratePath(path, "models/block/", ".json"), LARGE_CRATE_MODEL));
         }
         if (isCustomTexture(path)) {
             return new FileInputStream(textureFile(path));
@@ -90,7 +94,7 @@ public final class CustomCrateResourcePack implements IResourcePack {
         }
 
         String path = location.getPath();
-        return isGeneratedBlockstate(path) || isGeneratedModel(path) || isCustomTexture(path);
+        return isGeneratedBlockstate(path) || isGeneratedItemModel(path) || isGeneratedModel(path) || isCustomTexture(path);
     }
 
     @Override
@@ -116,6 +120,10 @@ public final class CustomCrateResourcePack implements IResourcePack {
 
     private boolean isGeneratedBlockstate(String path) {
         return path.startsWith("blockstates/") && path.endsWith(".json") && isExtraCrate(cratePath(path, "blockstates/", ".json"));
+    }
+
+    private boolean isGeneratedItemModel(String path) {
+        return path.startsWith("models/block/") && path.endsWith("_item.json") && isExtraCrate(cratePath(path, "models/block/", "_item.json"));
     }
 
     private boolean isGeneratedModel(String path) {
@@ -152,16 +160,19 @@ public final class CustomCrateResourcePack implements IResourcePack {
                 "    \"transform\": \"forge:default-block\"\n" +
                 "  },\n" +
                 "  \"variants\": {\n" +
-                "    \"normal\": [{}],\n" +
-                "    \"inventory\": [{}]\n" +
+                "    \"facing=north\": [{ \"y\": 0 }],\n" +
+                "    \"facing=east\": [{ \"y\": 90 }],\n" +
+                "    \"facing=south\": [{ \"y\": 180 }],\n" +
+                "    \"facing=west\": [{ \"y\": 270 }],\n" +
+                "    \"inventory\": [{ \"model\": \"" + OnlyCrates.MODID + ":" + cratePath + "_item\" }]\n" +
                 "  }\n" +
                 "}\n";
     }
 
-    private String generatedModel(String cratePath) throws IOException {
-        InputStream input = CustomCrateResourcePack.class.getResourceAsStream(LARGE_CRATE_MODEL);
+    private String generatedModel(String cratePath, String templatePath) throws IOException {
+        InputStream input = CustomCrateResourcePack.class.getResourceAsStream(templatePath);
         if (input == null) {
-            throw new IOException("Missing built-in crate model template: " + LARGE_CRATE_MODEL);
+            throw new IOException("Missing built-in crate model template: " + templatePath);
         }
 
         String model;
@@ -200,4 +211,3 @@ public final class CustomCrateResourcePack implements IResourcePack {
         return new ByteArrayInputStream(value.getBytes(StandardCharsets.UTF_8));
     }
 }
-

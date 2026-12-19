@@ -64,17 +64,24 @@ public abstract class BlockContainerBase extends BlockContainer implements ItemB
             TileEntity aTile = world.getTileEntity(position);
             if (aTile instanceof TileEntityInventoryBase) {
                 TileEntityInventoryBase tile = (TileEntityInventoryBase) aTile;
-                if (tile.inv.getSlots() > 0) {
-                    for (int i = 0; i < tile.inv.getSlots(); i++) {
-                        this.dropSlotFromInventory(i, tile, world, position);
-                    }
-                }
+                this.dropHandler(tile.inv, world, position);
+            }
+            this.dropExtraInventories(world, position, aTile);
+        }
+    }
+
+    protected void dropExtraInventories(World world, BlockPos position, @Nullable TileEntity tile) {
+    }
+
+    protected void dropHandler(net.minecraftforge.items.IItemHandler handler, World world, BlockPos pos) {
+        if (handler != null && handler.getSlots() > 0) {
+            for (int i = 0; i < handler.getSlots(); i++) {
+                this.dropStack(handler.getStackInSlot(i), world, pos);
             }
         }
     }
 
-    private void dropSlotFromInventory(int i, TileEntityInventoryBase tile, World world, BlockPos pos) {
-        ItemStack stack = tile.inv.getStackInSlot(i);
+    protected void dropStack(ItemStack stack, World world, BlockPos pos) {
         if (StackUtil.isValid(stack)) {
             float dX = world.rand.nextFloat() * 0.8F + 0.1F;
             float dY = world.rand.nextFloat() * 0.8F + 0.1F;

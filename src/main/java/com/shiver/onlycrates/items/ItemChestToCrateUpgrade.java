@@ -1,12 +1,14 @@
 package com.shiver.onlycrates.items;
 
+import javax.annotation.Nullable;
+
+import com.shiver.onlycrates.blocks.BlockCrate;
 import com.shiver.onlycrates.tile.TileEntityCrate;
 import com.shiver.onlycrates.tile.TileEntityInventoryBase;
 import com.shiver.onlycrates.util.StackUtil;
 
-import javax.annotation.Nullable;
-
 import net.minecraft.block.Block;
+import net.minecraft.block.BlockChest;
 import net.minecraft.block.state.IBlockState;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.inventory.IInventory;
@@ -44,7 +46,8 @@ public class ItemChestToCrateUpgrade extends Item {
     public EnumActionResult onItemUseFirst(EntityPlayer player, World world, BlockPos pos, EnumFacing side, float hitX, float hitY, float hitZ, EnumHand hand) {
         ItemStack heldStack = player.getHeldItem(hand);
         if (player.isSneaking()) {
-            if (this.expectedBlock != null && world.getBlockState(pos).getBlock() != this.expectedBlock) {
+            IBlockState oldState = world.getBlockState(pos);
+            if (this.expectedBlock != null && oldState.getBlock() != this.expectedBlock) {
                 return EnumActionResult.PASS;
             }
             TileEntity tileHit = world.getTileEntity(pos);
@@ -65,10 +68,33 @@ public class ItemChestToCrateUpgrade extends Item {
                             stacks[i] = aStack.copy();
                         }
 
-                        world.playEvent(2001, pos, Block.getStateId(world.getBlockState(pos)));
+                        ItemStack[] upgradeStacks = null;
+                        if (oldCrate != null && oldCrate.upgradeInv != null) {
+                            upgradeStacks = new ItemStack[oldCrate.upgradeInv.getSlots()];
+                            for (int i = 0; i < upgradeStacks.length; i++) {
+                                upgradeStacks[i] = oldCrate.upgradeInv.getStackInSlot(i).copy();
+                            }
+                        }
+
+                        IBlockState targetState = this.end;
+                        if (targetState.getPropertyKeys().contains(BlockCrate.FACING)) {
+                            EnumFacing preservedFacing = null;
+                            if (oldState.getPropertyKeys().contains(BlockCrate.FACING)) {
+                                preservedFacing = oldState.getValue(BlockCrate.FACING);
+                            } else if (oldState.getPropertyKeys().contains(BlockChest.FACING)) {
+                                preservedFacing = oldState.getValue(BlockChest.FACING);
+                            }
+                            if (preservedFacing != null && preservedFacing.getAxis().isHorizontal()) {
+                                targetState = targetState.withProperty(BlockCrate.FACING, preservedFacing);
+                            }
+                        }
+
+                        world.playEvent(2001, pos, Block.getStateId(oldState));
                         world.removeTileEntity(pos);
-                        world.setBlockState(pos, this.end, 2);
-                        if (!player.capabilities.isCreativeMode) heldStack.shrink(1);
+                        world.setBlockState(pos, targetState, 2);
+                        if (!player.capabilities.isCreativeMode) {
+                            heldStack.shrink(1);
+                        }
 
                         TileEntity newTileHit = world.getTileEntity(pos);
                         if (newTileHit instanceof TileEntityInventoryBase) {
@@ -81,16 +107,17 @@ public class ItemChestToCrateUpgrade extends Item {
                                 }
                             }
                         }
-                        if (oldCrate != null && newTileHit instanceof TileEntityCrate) {
+                        if (upgradeStacks != null && newTileHit instanceof TileEntityCrate) {
                             TileEntityCrate newCrate = (TileEntityCrate) newTileHit;
-                            boolean upgraded = false;
-                            if (oldCrate.hasShulkerUpgrade()) {
-                                upgraded |= newCrate.applyShulkerUpgrade();
+                            boolean copiedAny = false;
+                            for (int i = 0; i < upgradeStacks.length && i < newCrate.upgradeInv.getSlots(); i++) {
+                                if (StackUtil.isValid(upgradeStacks[i])) {
+                                    newCrate.upgradeInv.setStackInSlot(i, upgradeStacks[i].copy());
+                                    copiedAny = true;
+                                }
                             }
-                            if (oldCrate.hasBlastProofUpgrade()) {
-                                upgraded |= newCrate.applyBlastProofUpgrade();
-                            }
-                            if (upgraded) {
+                            if (copiedAny) {
+                                newCrate.markDirty();
                                 newCrate.sendUpdate();
                             }
                         }

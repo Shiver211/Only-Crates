@@ -14,8 +14,11 @@ import com.shiver.onlycrates.tile.TileEntityCrateLarge;
 import com.shiver.onlycrates.tile.TileEntityCrateMedium;
 import com.shiver.onlycrates.tile.TileEntityInventoryBase;
 
+import net.minecraft.block.BlockHorizontal;
 import net.minecraft.block.SoundType;
 import net.minecraft.block.material.Material;
+import net.minecraft.block.properties.PropertyDirection;
+import net.minecraft.block.state.BlockStateContainer;
 import net.minecraft.block.state.IBlockState;
 import net.minecraft.client.resources.I18n;
 import net.minecraft.client.util.ITooltipFlag;
@@ -31,7 +34,9 @@ import net.minecraft.nbt.NBTTagList;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.util.EnumFacing;
 import net.minecraft.util.EnumHand;
+import net.minecraft.util.Mirror;
 import net.minecraft.util.NonNullList;
+import net.minecraft.util.Rotation;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.text.TextFormatting;
 import net.minecraft.world.Explosion;
@@ -40,6 +45,8 @@ import net.minecraft.world.World;
 import net.minecraftforge.items.IItemHandlerModifiable;
 
 public class BlockCrate extends BlockContainerBase {
+
+    public static final PropertyDirection FACING = BlockHorizontal.FACING;
 
     public final int type;
     private final int configPages;
@@ -60,10 +67,61 @@ public class BlockCrate extends BlockContainerBase {
         this.configPages = pages;
         this.customDisplayName = customDisplayName;
         this.blockId = blockId;
+        this.setDefaultState(this.blockState.getBaseState().withProperty(FACING, EnumFacing.NORTH));
         this.setHarvestLevel("axe", 0);
         this.setHardness(0.5F);
         this.setResistance(15.0F);
         this.setSoundType(SoundType.WOOD);
+    }
+
+    @Override
+    protected BlockStateContainer createBlockState() {
+        return new BlockStateContainer(this, FACING);
+    }
+
+    @Override
+    public IBlockState getStateFromMeta(int meta) {
+        switch (meta & 3) {
+            case 1:
+                return this.getDefaultState().withProperty(FACING, EnumFacing.SOUTH);
+            case 2:
+                return this.getDefaultState().withProperty(FACING, EnumFacing.WEST);
+            case 3:
+                return this.getDefaultState().withProperty(FACING, EnumFacing.EAST);
+            case 0:
+            default:
+                return this.getDefaultState().withProperty(FACING, EnumFacing.NORTH);
+        }
+    }
+
+    @Override
+    public int getMetaFromState(IBlockState state) {
+        switch (state.getValue(FACING)) {
+            case SOUTH:
+                return 1;
+            case WEST:
+                return 2;
+            case EAST:
+                return 3;
+            case NORTH:
+            default:
+                return 0;
+        }
+    }
+
+    @Override
+    public IBlockState getStateForPlacement(World worldIn, BlockPos pos, EnumFacing facing, float hitX, float hitY, float hitZ, int meta, EntityLivingBase placer) {
+        return this.getDefaultState().withProperty(FACING, placer.getHorizontalFacing().getOpposite());
+    }
+
+    @Override
+    public IBlockState withRotation(IBlockState state, Rotation rot) {
+        return state.withProperty(FACING, rot.rotate(state.getValue(FACING)));
+    }
+
+    @Override
+    public IBlockState withMirror(IBlockState state, Mirror mirrorIn) {
+        return state.withRotation(mirrorIn.toRotation(state.getValue(FACING)));
     }
 
     @Override
@@ -111,6 +169,7 @@ public class BlockCrate extends BlockContainerBase {
 
     @Override
     public void onBlockPlacedBy(World world, BlockPos pos, IBlockState state, EntityLivingBase entity, ItemStack stack) {
+        world.setBlockState(pos, state.withProperty(FACING, entity.getHorizontalFacing().getOpposite()), 2);
         super.onBlockPlacedBy(world, pos, state, entity, stack);
         if (stack.getTagCompound() != null) {
             TileEntity tile = world.getTileEntity(pos);
@@ -143,6 +202,13 @@ public class BlockCrate extends BlockContainerBase {
             return;
         }
         super.onBlockExploded(world, pos, explosion);
+    }
+
+    @Override
+    protected void dropExtraInventories(World world, BlockPos position, @Nullable TileEntity tile) {
+        if (tile instanceof TileEntityCrate) {
+            this.dropHandler(((TileEntityCrate) tile).upgradeInv, world, position);
+        }
     }
 
     @Override
@@ -190,7 +256,6 @@ public class BlockCrate extends BlockContainerBase {
         return true;
     }
 
-
     @Override
     protected ItemBlockBase getItemBlock() {
         return new TheItemBlock(this);
@@ -218,6 +283,29 @@ public class BlockCrate extends BlockContainerBase {
             } else if (type == 0) {
                 tooltip.add(TextFormatting.ITALIC + I18n.format("container." + OnlyCrates.MODID + ".Crate.desc"));
             }
+
+            if (stack.hasTagCompound() && stack.getTagCompound() != null && stack.getTagCompound().hasKey("Data")) {
+                NBTTagCompound data = stack.getTagCompound().getCompoundTag("Data");
+                if (data.hasKey("Upgrades")) {
+                    NBTTagList upgrades = data.getTagList("Upgrades", 10);
+                    List<String> upgradeNames = new ArrayList<>();
+                    for (int i = 0; i < upgrades.tagCount(); i++) {
+                        NBTTagCompound slotTag = upgrades.getCompoundTagAt(i);
+                        if (slotTag.hasKey("id")) {
+                            ItemStack upgradeStack = new ItemStack(slotTag);
+                            if (!upgradeStack.isEmpty()) {
+                                upgradeNames.add(upgradeStack.getDisplayName());
+                            }
+                        }
+                    }
+                    if (!upgradeNames.isEmpty()) {
+                        tooltip.add(TextFormatting.GOLD + I18n.format("tooltip.onlycrates.installed_upgrades"));
+                        for (String name : upgradeNames) {
+                            tooltip.add(TextFormatting.GRAY + " - " + name);
+                        }
+                    }
+                }
+            }
         }
 
         @Override
@@ -233,6 +321,12 @@ public class BlockCrate extends BlockContainerBase {
 
         @Override
         public NBTTagCompound getNBTShareTag(ItemStack stack) {
+            NBTTagCompound tag = stack.getTagCompound();
+            if (tag != null && tag.hasKey("Data")) {
+                NBTTagCompound share = new NBTTagCompound();
+                share.setTag("Data", tag.getCompoundTag("Data").copy());
+                return share;
+            }
             return null;
         }
     }

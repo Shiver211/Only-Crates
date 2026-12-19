@@ -4,19 +4,11 @@ import java.util.List;
 
 import javax.annotation.Nullable;
 
-import com.shiver.onlycrates.tile.TileEntityCrate;
-
 import net.minecraft.client.resources.I18n;
 import net.minecraft.client.util.ITooltipFlag;
-import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.EnumRarity;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
-import net.minecraft.tileentity.TileEntity;
-import net.minecraft.util.EnumActionResult;
-import net.minecraft.util.EnumFacing;
-import net.minecraft.util.EnumHand;
-import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.text.TextFormatting;
 import net.minecraft.world.World;
 import net.minecraftforge.fml.relauncher.Side;
@@ -46,38 +38,16 @@ public class ItemCrateUpgrade extends Item {
         this.setMaxStackSize(64);
     }
 
-    @Override
-    public EnumActionResult onItemUseFirst(EntityPlayer player, World world, BlockPos pos, EnumFacing side, float hitX, float hitY, float hitZ, EnumHand hand) {
-        if (!player.isSneaking()) {
-            return EnumActionResult.PASS;
-        }
+    public UpgradeType getType() {
+        return this.type;
+    }
 
-        TileEntity tile = world.getTileEntity(pos);
-        if (!(tile instanceof TileEntityCrate)) {
-            return EnumActionResult.PASS;
+    @Nullable
+    public static UpgradeType getUpgradeType(ItemStack stack) {
+        if (!stack.isEmpty() && stack.getItem() instanceof ItemCrateUpgrade) {
+            return ((ItemCrateUpgrade) stack.getItem()).getType();
         }
-
-        if (!world.isRemote) {
-            TileEntityCrate chest = (TileEntityCrate) tile;
-            boolean applied = false;
-            switch (this.type) {
-                case SHULKER:
-                    applied = chest.applyShulkerUpgrade();
-                    break;
-                case BLAST_PROOF:
-                    applied = chest.applyBlastProofUpgrade();
-                    break;
-                default:
-                    break;
-            }
-            if (applied) {
-                if (!player.capabilities.isCreativeMode) {
-                    player.getHeldItem(hand).shrink(1);
-                }
-                chest.sendUpdate();
-            }
-        }
-        return EnumActionResult.SUCCESS;
+        return null;
     }
 
     @Override
@@ -89,5 +59,6 @@ public class ItemCrateUpgrade extends Item {
     @SideOnly(Side.CLIENT)
     public void addInformation(ItemStack stack, @Nullable World playerIn, List<String> tooltip, ITooltipFlag advanced) {
         tooltip.add(TextFormatting.GRAY + I18n.format(this.type.getTooltipKey()));
+        tooltip.add(TextFormatting.DARK_GRAY + I18n.format("tooltip.onlycrates.install_in_gui"));
     }
 }

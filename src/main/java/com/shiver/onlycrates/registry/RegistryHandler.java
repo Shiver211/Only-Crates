@@ -5,6 +5,7 @@ import java.util.List;
 
 import net.minecraft.block.Block;
 import net.minecraft.item.Item;
+import net.minecraft.util.SoundEvent;
 import net.minecraftforge.event.RegistryEvent;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
@@ -29,5 +30,11 @@ public class RegistryHandler {
         for (Item item : ITEMS_TO_REGISTER) {
             event.getRegistry().register(item);
         }
+    }
+
+    @SubscribeEvent
+    public static void onSoundRegistry(RegistryEvent.Register<SoundEvent> event) {
+        ModSounds.init();
+        event.getRegistry().registerAll(ModSounds.CRATE_OPEN, ModSounds.CRATE_CLOSE);
     }
 }
